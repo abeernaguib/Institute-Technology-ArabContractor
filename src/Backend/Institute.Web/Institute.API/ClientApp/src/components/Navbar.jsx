@@ -476,18 +476,6 @@ const Navbar = () => {
     // null = API has not answered yet (static fallback links are shown); array = whatever the API returned
     const [siteDocs, setSiteDocs] = useState(null);
 
-    useEffect(() => {
-        let cancelled = false;
-        fetch(`${API_BASE}/SiteDocument`, { cache: 'no-store' })
-            .then(r => r.ok ? r.json() : Promise.reject())
-            .then(d => {
-                if (cancelled) return;
-                const arr = Array.isArray(d) ? d : (d?.data || []);
-                setSiteDocs(arr.filter(x => x.fileUrl)); // same filter as the Home page
-            })
-            .catch(() => { /* keep the static fallback paths */ });
-        return () => { cancelled = true; };
-    }, []);
 
     // "About" menu: the two static file links are replaced by EVERY document the API returns
     // (same list, same order as the Home page). Until the API answers / if it fails, the static links stay.
@@ -594,6 +582,35 @@ const Navbar = () => {
         setCoursesMenuOpen(false);
         const el = document.activeElement;
         if (el && el.closest && el.closest('.courses-dropdown-wrapper')) el.blur();
+    }, [location.pathname]);
+
+    // Load the site documents (same /api/SiteDocument the Home page uses).
+    // The Navbar stays mounted while the user moves between pages, so it re-fetches:
+    //  - on every page change,
+    //  - when the browser tab becomes visible again,
+    //  - when the admin screen announces a change: window.dispatchEvent(new Event('siteDocumentsUpdated'))
+    useEffect(() => {
+        let cancelled = false;
+        const load = () => {
+            fetch(`${API_BASE}/SiteDocument`, { cache: 'no-store' })
+                .then(r => r.ok ? r.json() : Promise.reject())
+                .then(d => {
+                    if (cancelled) return;
+                    const arr = Array.isArray(d) ? d : (d?.data || []);
+                    setSiteDocs(arr.filter(x => x.fileUrl)); // same filter as the Home page
+                })
+                .catch(() => { /* keep whatever we already have (static fallback on first load) */ });
+        };
+        const onVisible = () => { if (document.visibilityState === 'visible') load(); };
+
+        load();
+        window.addEventListener('siteDocumentsUpdated', load);
+        document.addEventListener('visibilitychange', onVisible);
+        return () => {
+            cancelled = true;
+            window.removeEventListener('siteDocumentsUpdated', load);
+            document.removeEventListener('visibilitychange', onVisible);
+        };
     }, [location.pathname]);
 
     const updateCartCount = () => {
