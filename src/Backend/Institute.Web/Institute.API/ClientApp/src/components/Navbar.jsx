@@ -34,15 +34,17 @@ const DESKTOP_MIN_WIDTH = 1000;
 
 // ── Menu data ──────────────────────────────────────────────
 // 1) عن المعهد
+// Items with a docKey get their file link (and title) from /api/SiteDocument.
+// The static `path` below is only the fallback if the API fails.
 const aboutLinks = [
     { ar: 'نبذة عامة ', path: '/overview' },
     { ar: 'الرؤية والأهداف', path: '/mission' },
-    { ar: 'الخطة الاستراتيجية', path: '/pdf/StrategicPlan_2024_2030.pdf' },
+    { ar: 'الخطة الاستراتيجية', path: '/pdf/StrategicPlan_2024_2030.pdf', docKey: 'StrategicPlan' },
     { ar: 'الهيكل التنظيمي', path: '/organizational-structure' },
     { ar: 'الشهادات والاعتمادات', path: '/certifications' },
     { ar: 'فريق العمل', path: '/team' },
     { ar: 'قائمة المحاضرين', path: '/instructors' },
-    { ar: 'الخطة التدريبية السنوية', path: '/pdf/ICEMT_Plan_Training.pdf' },
+    { ar: 'الخطة التدريبية السنوية', path: '/pdf/ICEMT_Plan_Training.pdf', docKey: 'AnnualTrainingPlan' },
     { ar: 'البروتوكولات والإتفاقيات', path: '/protocols' },
     { ar: 'عملاؤنا', path: '/customers' },
 ];
@@ -66,6 +68,8 @@ const mediaLinks = [
 
 const label = (item) => item.ar;
 const isPdfPath = (p) => p.endsWith('.pdf');
+// Items opened as a file in a new tab (dynamic documents, or any .pdf path)
+const isFileItem = (item) => !!item.docKey || isPdfPath(item.path);
 
 // Nav buttons shrink smoothly with the viewport (nothing is hidden)
 const navBtnSx = {
@@ -236,9 +240,9 @@ const distributeToColumns = (items, cols = 2) => {
     return columns.map((c) => c.items);
 };
 
-// Desktop dropdown link (handles PDFs opening in a new tab)
+// Desktop dropdown link (handles files opening in a new tab)
 const DropdownLink = ({ item }) => {
-    const pdf = isPdfPath(item.path);
+    const pdf = isFileItem(item);
     return (
         <Link
             to={!pdf ? item.path : '#'}
@@ -467,6 +471,30 @@ const Navbar = () => {
     const [selectedCatId, setSelectedCatId] = useState(null);
     const { user } = useUser();
     const { getToken, isLoaded: authLoaded } = useAuth();
+
+    // ── Site documents (dynamic, from /api/SiteDocument): strategic plan + annual plan links ──
+    const [siteDocs, setSiteDocs] = useState({});
+
+    useEffect(() => {
+        let cancelled = false;
+        fetch(`${API_BASE}/SiteDocument`, { cache: 'no-store' })
+            .then(r => r.ok ? r.json() : Promise.reject())
+            .then(d => {
+                if (cancelled) return;
+                const arr = Array.isArray(d) ? d : (d?.data || []);
+                const map = {};
+                arr.forEach(x => { if (x.docKey && x.fileUrl) map[x.docKey] = x; });
+                setSiteDocs(map);
+            })
+            .catch(() => { /* keep the static fallback paths */ });
+        return () => { cancelled = true; };
+    }, []);
+
+    // Same list as aboutLinks, but file links/titles come from the API when available
+    const aboutItems = useMemo(() => aboutLinks.map(item => {
+        const doc = item.docKey && siteDocs[item.docKey];
+        return doc ? { ...item, path: doc.fileUrl, ar: doc.title || item.ar } : item;
+    }), [siteDocs]);
 
     // ── Desktop programs menu: open/close is controlled by state (hover, click, route change, Escape) ──
     const [coursesMenuOpen, setCoursesMenuOpen] = useState(false);
@@ -1029,7 +1057,7 @@ const Navbar = () => {
                                 <div className="about-dropdown-wrapper">
                                     <Button color="inherit" endIcon={<KeyboardArrowDownIcon />} sx={navBtnSx}>{t('nav.about')}</Button>
                                     <div className="about-dropdown-menu">
-                                        {aboutLinks.map(item => <DropdownLink key={item.ar} item={item} />)}
+                                        {aboutItems.map(item => <DropdownLink key={item.docKey || item.ar} item={item} />)}
                                     </div>
                                 </div>
 
@@ -1486,10 +1514,10 @@ const Navbar = () => {
                             </ListItemButton>
                             <Collapse in={mobileAboutOpen} timeout="auto" unmountOnExit>
                                 <List component="div" disablePadding sx={{ paddingInlineStart: 2 }}>
-                                    {aboutLinks.map(item => {
-                                        const pdf = isPdfPath(item.path);
+                                    {aboutItems.map(item => {
+                                        const pdf = isFileItem(item);
                                         return (
-                                            <ListItemButton key={item.ar}
+                                            <ListItemButton key={item.docKey || item.ar}
                                                 component={pdf ? 'a' : Link}
                                                 to={!pdf ? item.path : undefined}
                                                 href={pdf ? item.path : undefined}
