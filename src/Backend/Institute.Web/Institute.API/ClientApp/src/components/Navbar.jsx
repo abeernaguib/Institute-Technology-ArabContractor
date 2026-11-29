@@ -34,8 +34,8 @@ const DESKTOP_MIN_WIDTH = 1000;
 
 // ── Menu data ──────────────────────────────────────────────
 // 1) عن المعهد
-// Items with a docKey get their file link (and title) from /api/SiteDocument.
-// The static `path` below is only the fallback if the API fails.
+// Items with a docKey are file links. They are replaced by the documents from /api/SiteDocument
+// (same source as the Home page). The static `path` below is only the fallback if the API fails.
 const aboutLinks = [
     { ar: 'نبذة عامة ', path: '/overview' },
     { ar: 'الرؤية والأهداف', path: '/mission' },
@@ -472,8 +472,9 @@ const Navbar = () => {
     const { user } = useUser();
     const { getToken, isLoaded: authLoaded } = useAuth();
 
-    // ── Site documents (dynamic, from /api/SiteDocument): strategic plan + annual plan links ──
-    const [siteDocs, setSiteDocs] = useState({});
+    // ── Site documents (dynamic, from /api/SiteDocument) — the SAME source the Home page downloads section uses ──
+    // null = API has not answered yet (static fallback links are shown); array = whatever the API returned
+    const [siteDocs, setSiteDocs] = useState(null);
 
     useEffect(() => {
         let cancelled = false;
@@ -482,19 +483,32 @@ const Navbar = () => {
             .then(d => {
                 if (cancelled) return;
                 const arr = Array.isArray(d) ? d : (d?.data || []);
-                const map = {};
-                arr.forEach(x => { if (x.docKey && x.fileUrl) map[x.docKey] = x; });
-                setSiteDocs(map);
+                setSiteDocs(arr.filter(x => x.fileUrl)); // same filter as the Home page
             })
             .catch(() => { /* keep the static fallback paths */ });
         return () => { cancelled = true; };
     }, []);
 
-    // Same list as aboutLinks, but file links/titles come from the API when available
-    const aboutItems = useMemo(() => aboutLinks.map(item => {
-        const doc = item.docKey && siteDocs[item.docKey];
-        return doc ? { ...item, path: doc.fileUrl, ar: doc.title || item.ar } : item;
-    }), [siteDocs]);
+    // "About" menu: the two static file links are replaced by EVERY document the API returns
+    // (same list, same order as the Home page). Until the API answers / if it fails, the static links stay.
+    const aboutItems = useMemo(() => {
+        if (siteDocs === null) return aboutLinks;
+        const docItems = siteDocs.map(d => ({
+            ar: d.title,
+            path: d.fileUrl,
+            docKey: d.docKey || `doc-${d.id}`,
+        }));
+        const insertAt = aboutLinks.reduce((last, it, i) => (it.docKey ? i : last), -1);
+        const out = [];
+        aboutLinks.forEach((item, i) => {
+            if (item.docKey) {
+                if (i === insertAt) out.push(...docItems);
+                return;
+            }
+            out.push(item);
+        });
+        return out;
+    }, [siteDocs]);
 
     // ── Desktop programs menu: open/close is controlled by state (hover, click, route change, Escape) ──
     const [coursesMenuOpen, setCoursesMenuOpen] = useState(false);
