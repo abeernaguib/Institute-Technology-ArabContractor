@@ -33,6 +33,7 @@ const ADMIN_TABS = [
     { id: 'finance', label: '💰 المالية', permissionName: 'Finance' },
     { id: 'lecturers', label: '🎓 المحاضرون', permissionName: 'Lecturers' },
     { id: 'customers', label: '🏢 العملاء', permissionName: 'Customers' },
+    { id: 'documents', label: '📄 الملفات والتقارير', permissionName: 'Documents' },
     { id: 'siteCerts', label: '🏅 الشهادات وخطابات الشكر', permissionName: 'Certificates and Letters of Appreciation' },
     { id: 'team', label: '👥 فريق العمل', permissionName: 'Team' },
     { id: 'gallery', label: 'مكتبة الصور والفيديو', icon: '🖼️', permissionName: 'Gallery' },
