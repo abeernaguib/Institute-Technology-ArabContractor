@@ -28,7 +28,9 @@ namespace Institute.API.Controllers
         private readonly IRepository<Order> _orderRepo;
         private readonly IRepository<PlanworkRound> _roundRepo;
         private readonly IRoundSelectionService _roundSelection;
-        private readonly IPlanAccessService _planAccess;                    // NEW
+        private readonly IPlanAccessService _planAccess;
+        private readonly IPlanFileService _planFileService;                 // NEW
+        private readonly IAuthorizationService _authz;                      // NEW
 
         public CourseController(
             IRepository<Planwork> planRepo,
@@ -40,7 +42,9 @@ namespace Institute.API.Controllers
             IRepository<Order> orderRepo,
             IRepository<PlanworkRound> roundRepo,
             IRoundSelectionService roundSelection,
-            IPlanAccessService planAccess)                                  // NEW
+            IPlanAccessService planAccess,
+            IPlanFileService planFileService,                               // NEW
+            IAuthorizationService authz)                                    // NEW
         {
             _planRepo = planRepo;
             _fileRepo = fileRepo;
@@ -51,7 +55,9 @@ namespace Institute.API.Controllers
             _orderRepo = orderRepo;
             _roundRepo = roundRepo;
             _roundSelection = roundSelection;
-            _planAccess = planAccess;                                       // NEW
+            _planAccess = planAccess;
+            _planFileService = planFileService;                             // NEW
+            _authz = authz;                                                 // NEW
         }
 
         // ══════════════════════════════════════════════════════════════
@@ -225,6 +231,9 @@ namespace Institute.API.Controllers
         // بيرجع كل البيانات + الملفات المرفقة مرتبة بالـ Priority
         // ✱ CHANGED: الكورس بيظهر حتى لو مفيش مواعيد (Date = null, Rounds = [])
         // ملاحظة: لا يرجع رابط الاجتماع هنا لأن الـ endpoint عام
+        // ✱ CHANGED: الـ endpoint ده عام، فبيرجع عناوين الملفات بس (FileName = null)
+        //   وأسماء/روابط الملفات الحقيقية بتيجي من GET /api/course/{id}/files
+        //   اللي بيتحقق من صلاحية اليوزر
         // ══════════════════════════════════════════════════════════════
         [HttpGet("{slug}")]
         public async Task<IActionResult> GetCourseById(string slug)
@@ -249,7 +258,7 @@ namespace Institute.API.Controllers
                 .Select(f => new CourseFileDto
                 {
                     Title = f.FileTitle,
-                    FileName = f.FileName
+                    FileName = null    // CHANGED: ما نكشفش اسم الملف في الـ endpoint العام
                 })
                 .ToList();
 
@@ -272,6 +281,67 @@ namespace Institute.API.Controllers
             dto.Rounds = ToRoundDtos((await LoadRoundsLookupAsync())[course.ChildId]);
 
             return Ok(dto);
+        }
+
+        // ══════════════════════════════════════════════════════════════
+        // GET /api/course/{id}/files            ✱ NEW
+        // الملفات المرفقة للكورس — endpoint للمستخدم العادي (مش الأدمن)
+        // [Authorize] — لازم يكون مسجل دخول
+        // مسموح لـ:
+        //   1) الأدمن/المدير (نفس سياسات الأدمن: PlanFiles أو ManagerOnly)
+        //   2) اليوزر المسجل في الكورس (Enrollment)
+        //   3) اليوزر اللي الأدمن سجّل إيميله على الكورس (PlanEnrolledEmails)
+        // غير كده بيرجع 403
+        // بيرجع روابط جاهزة (fileUrl) من نفس PlanFileService اللي بيستخدمه الأدمن
+        // ══════════════════════════════════════════════════════════════
+        [HttpGet("{id:int}/files")]
+        [Authorize]
+        public async Task<IActionResult> GetCourseFiles(int id)
+        {
+            var allowed = await CanAccessCourseFilesAsync(id);
+            if (!allowed)
+                return StatusCode(StatusCodes.Status403Forbidden,
+                    new { message = "الملفات متاحة فقط للمسجلين في الدورة." });
+
+            var files = await _planFileService.GetFilesAsync(id);
+
+            var result = files
+                .OrderBy(f => f.FilePeriorty)
+                .Select(f => new
+                {
+                    planId = f.PlanId,
+                    fileId = f.FileId,
+                    fileTitle = f.FileTitle,
+                    filePeriority = f.FilePeriorty,
+                    fileUrl = f.FileName,     // PlanFileService already returns the full URL here
+                    fileName = f.FileName
+                })
+                .ToList();
+
+            return Ok(result);
+        }
+
+        // Staff (admin permissions / manager) -> enrollment -> email grant
+        private async Task<bool> CanAccessCourseFilesAsync(int planId)
+        {
+            // 1) staff: reuse the existing policies, no need to duplicate their logic
+            if ((await _authz.AuthorizeAsync(User, "PlanFiles")).Succeeded) return true;
+            if ((await _authz.AuthorizeAsync(User, "ManagerOnly")).Succeeded) return true;
+
+            // 2) normal user: needs a local user record
+            var clerkUserId = _clerkService.GetAuthenticatedUserId(User);
+            if (clerkUserId == null) return false;
+
+            var appUser = await _userRepo.GetByClerkIdAsync(clerkUserId);
+            if (appUser == null) return false;
+
+            // 2a) enrolled (paid or free)
+            var enrolled = await _enrollmentRepo.AnyAsync(
+                e => e.UserId == appUser.Id && e.PlanworkId == planId);
+            if (enrolled) return true;
+
+            // 2b) email registered on this course by the institute admin
+            return await _planAccess.HasEmailAccessAsync(appUser.Email, planId);
         }
 
         // ══════════════════════════════════════════════════════════════
