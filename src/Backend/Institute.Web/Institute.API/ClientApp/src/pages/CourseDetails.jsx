@@ -13,6 +13,8 @@ const API_ORIGIN = API_BASE.replace('/api', '');
 // 👈 The API returns plan files as bare names (e.g. "180805_الهيكل الخرساني.pdf").
 // Put the public folder that serves them here (must end with "/"), e.g. `${API_ORIGIN}/uploads/plans/`.
 // While it is empty, bare names are listed but not clickable.
+// NOTE: the new GET /api/Course/{id}/files endpoint should return ready-to-use URLs (fileUrl),
+// in which case this base is not needed.
 const PLAN_FILES_BASE = '';
 
 const font = '"Noto Kufi Arabic",serif';
@@ -775,6 +777,8 @@ const CourseDetails = () => {
 
     const [planFiles, setPlanFiles] = useState([]);
     const [planFilesLoading, setPlanFilesLoading] = useState(false);
+    // HTTP status (or 'network') when loading the plan files failed; null otherwise
+    const [planFilesError, setPlanFilesError] = useState(null);
 
     const [cert, setCert] = useState(null);
     const [certLoading, setCertLoading] = useState(false);
@@ -800,6 +804,9 @@ const CourseDetails = () => {
     const [ownedRounds, setOwnedRounds] = useState(new Map());
     const [onlineSetting, setOnlineSetting] = useState(null);
     const [onlineLoading, setOnlineLoading] = useState(false);
+
+    // Declared here (before fetchPlanFiles) because fetchPlanFiles depends on it
+    const isOwned = course ? ownedCourseIds.has(course.id) : false;
 
     const safeGetToken = useCallback(async () => {
         try { return await getToken(); } catch (_) { return null; }
@@ -837,37 +844,55 @@ const CourseDetails = () => {
         } catch { clear(); }
     }, [isSignedIn, safeGetToken]);
 
+    // Plan files:
+    //   1) GET /api/Course/{id}/files  (user-facing; the server decides access:
+    //      manager/admin, enrollment, or email grant; 403 otherwise)
+    //   2) if that endpoint is not deployed yet (404/405), fall back to the admin endpoint
     const fetchPlanFiles = useCallback(async (courseId) => {
         if (!courseId) return;
         setPlanFiles([]);
+        setPlanFilesError(null);
+
+        // Access is decided by the server, so anonymous visitors don't call it.
+        // They fall back to course.files, which render as locked.
+        if (!isSignedIn) { setPlanFilesLoading(false); return; }
+
         setPlanFilesLoading(true);
         try {
             const token = await safeGetToken();
             const headers = token ? { Authorization: `Bearer ${token}` } : {};
-            const res = await fetch(`${API_BASE}/admin/AdminPlanFiles/${courseId}`, { headers });
-            if (!res.ok) { setPlanFiles([]); return; }
+
+            let res = await fetch(`${API_BASE}/Course/${courseId}/files`, { headers });
+
+            if (res.status === 404 || res.status === 405) {
+                res = await fetch(`${API_BASE}/admin/AdminPlanFiles/${courseId}`, { headers });
+            }
+
+            if (!res.ok) {
+                setPlanFiles([]);
+                // 403 just means "no access", which the locked banner already explains
+                if (res.status !== 403 || isOwned) setPlanFilesError(res.status);
+                return;
+            }
+
             const data = await res.json();
-            const list = Array.isArray(data) ? data : [];
+            const list = Array.isArray(data) ? data : (data?.files ?? data?.items ?? []);
             const sorted = [...list].sort((a, b) =>
                 (a.filePeriority ?? a.FilePeriority ?? 999) - (b.filePeriority ?? b.FilePeriority ?? 999)
             );
-            const mapped = sorted.map(f => {
-                const rawUrl = f.fileName ?? f.FileName ?? f.fileUrl ?? f.FileUrl ?? null;
-                const url = resolvePlanFileUrl(rawUrl);
-                return {
-                    id: f.fileId ?? f.FileId ?? null,
-                    title: htmlToLines(f.fileTitle ?? f.FileTitle ?? f.planworkName ?? f.PlanworkName ?? 'ملف').join(' '),
-                    url,
-                    priority: f.filePeriority ?? f.FilePeriority ?? 0,
-                };
-            });
-            setPlanFiles(mapped);
+            setPlanFiles(sorted.map(f => ({
+                id: f.fileId ?? f.FileId ?? null,
+                title: htmlToLines(f.fileTitle ?? f.FileTitle ?? f.planworkName ?? f.PlanworkName ?? 'ملف').join(' '),
+                url: resolvePlanFileUrl(f.fileUrl ?? f.FileUrl ?? f.fileName ?? f.FileName ?? null),
+                priority: f.filePeriority ?? f.FilePeriority ?? 0,
+            })));
         } catch {
             setPlanFiles([]);
+            setPlanFilesError('network');
         } finally {
             setPlanFilesLoading(false);
         }
-    }, [safeGetToken]);
+    }, [safeGetToken, isSignedIn, isOwned]);
 
     const fetchCertForCourse = useCallback(async (courseId) => {
         if (!isSignedIn || !courseId) return;
@@ -1007,8 +1032,6 @@ const CourseDetails = () => {
         if (course) getCategoryTrailForCourse(course).then(t => { if (!off) setTrail(t); }).catch(() => { });
         return () => { off = true; };
     }, [course]);
-
-    const isOwned = course ? ownedCourseIds.has(course.id) : false;
 
     // ── Rounds ──────────────────────────────────────────────────────────────
     const rounds = course?.rounds ?? [];
@@ -1238,9 +1261,9 @@ const CourseDetails = () => {
 
     const hasCert = !!(cert?.url);
 
-    // Files: the admin endpoint first; if it returns nothing, the `files` list that came with the course
+    // Files: the files endpoint first; if it returns nothing, the `files` list that came with the course
     const displayFiles = planFiles.length > 0 ? planFiles : (course?.files ?? []);
-    const showFilesSection = planFilesLoading || displayFiles.length > 0;
+    const showFilesSection = planFilesLoading || displayFiles.length > 0 || !!planFilesError;
 
     const durationText = fmtDays(course?.days);
 
@@ -1448,6 +1471,12 @@ const CourseDetails = () => {
                             {showFilesSection && (
                                 <div style={S.section}>
                                     <h2 style={S.sectionHeading}>الملفات المرفقة</h2>
+
+                                    {planFilesError && isOwned && (
+                                        <div style={S.errorBox}>
+                                            <span>تعذّر تحميل الملفات (HTTP {planFilesError}). تواصل مع الدعم إذا استمرت المشكلة.</span>
+                                        </div>
+                                    )}
 
                                     {!isOwned && (
                                         <div style={S.lockedBanner}>
