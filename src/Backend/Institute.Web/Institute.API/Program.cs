@@ -134,6 +134,12 @@ builder.Services.AddScoped<IAuthorizationHandler, PermissionHandler>();
 builder.Services.AddScoped<IPermissionService, PermissionService>();
 builder.Services.AddScoped<IUserPermissionService, UserPermissionService>();
 builder.Services.AddScoped<BankPaymentService>();
+
+// Fawry
+builder.Services.AddHttpClient();
+builder.Services.AddScoped<FawryPaymentService>();
+builder.Services.AddScoped<FawryPaymentProcessor>();
+
 builder.Services.AddScoped<IRefundService, RefundService>();
 builder.Services.AddScoped<IProtocolService, ProtocolService>();
 builder.Services.AddScoped<IFinancialReportService, FinancialReportService>();
