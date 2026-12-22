@@ -136,6 +136,7 @@ builder.Services.AddScoped<IUserPermissionService, UserPermissionService>();
 builder.Services.AddScoped<BankPaymentService>();
 
 // Fawry
+builder.Services.Configure<FawrySettings>(builder.Configuration.GetSection("Fawry"));
 builder.Services.AddHttpClient();
 builder.Services.AddScoped<FawryPaymentService>();
 builder.Services.AddScoped<FawryPaymentProcessor>();
