@@ -1,3 +1,4 @@
+﻿
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
@@ -5,58 +6,49 @@ import { ThemeProvider } from '@mui/material/styles';
 import { CacheProvider } from '@emotion/react';
 import CssBaseline from '@mui/material/CssBaseline';
 import { ClerkProvider } from '@clerk/clerk-react';
+
 import theme, { cacheRtl } from './theme/theme.js';
 import './index.css';
 import './i18n/index.js';
+
 import App from './App.jsx';
 import ErrorBoundary from './pages/ErrorBoundary.jsx';
 
-// Test key, used ONLY when the app runs on localhost (the build's prerender step
-// and local development), where there is no Azure backend to ask.
-const LOCAL_FALLBACK_KEY = 'pk_test_bWlnaHR5LWJhc2lsaXNrLTExLmNsZXJrLmFjY291bnRzLmRldiQ';
+const LOCAL_FALLBACK_KEY =
+    'pk_test_bWlnaHR5LWJhc2lsaXNrLTExLmNsZXJrLmFjY291bnRzLmRldiQ';
 
-const IS_LOCALHOST = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+const IS_LOCALHOST = [
+    'localhost',
+    '127.0.0.1',
+    '[::1]'
+].includes(window.location.hostname);
 
-// Reveal the page only after React has painted with its styles.
 function revealApp() {
-    requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-            if (window.__revealApp) {
-                window.__revealApp();
-            } else {
-                document.documentElement.classList.remove('js-loading');
-            }
-        });
-    });
+    document.documentElement.classList.remove('js-loading');
 }
 
-// Small component that triggers the reveal once it has mounted (i.e. after first render).
-function RevealOnMount({ children }) {
-    React.useEffect(() => {
-        // Wait for the font too, but never longer than 1.5s.
-        const fontReady = document.fonts && document.fonts.ready
-            ? Promise.race([
-                document.fonts.ready,
-                new Promise((resolve) => setTimeout(resolve, 1500)),
-            ])
-            : Promise.resolve();
-
-        fontReady.then(revealApp);
-    }, []);
-
-    return children;
-}
-
-// Asks the backend for the key stored in Azure App Settings (Clerk__PublishableKey).
 async function fetchKeyFromBackend() {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
+    const timer = setTimeout(() => controller.abort(), 10000);
+
     try {
-        const res = await fetch('/api/config', { cache: 'no-store', signal: controller.signal });
-        if (!res.ok) throw new Error('Config request failed: ' + res.status);
-        const data = await res.json();
-        if (!data.clerkPublishableKey) throw new Error('No key in config response');
-        return data.clerkPublishableKey;
+        const response = await fetch('/api/config', {
+            cache: 'no-store',
+            signal: controller.signal
+        });
+
+        if (!response.ok) {
+            throw new Error(`Config API failed: ${response.status}`);
+        }
+
+        const data = await response.json();
+        const key = data.clerkPublishableKey;
+
+        if (!key || !key.startsWith('pk_')) {
+            throw new Error('Invalid Clerk Publishable Key');
+        }
+
+        return key;
     } finally {
         clearTimeout(timer);
     }
@@ -65,46 +57,88 @@ async function fetchKeyFromBackend() {
 async function loadPublishableKey() {
     try {
         return await fetchKeyFromBackend();
-    } catch (err) {
-        // On localhost (build prerender / local dev) there is no Azure backend, so use the test key.
+    } catch (error) {
+        console.error('Failed to load Clerk configuration:', error);
+
         if (IS_LOCALHOST) {
-            console.warn('Using local fallback Clerk key:', err);
             return LOCAL_FALLBACK_KEY;
         }
-        // On the real sites, never guess: a wrong key would silently break login.
-        throw err;
+
+        throw error;
     }
 }
 
-async function start() {
-    const PUBLISHABLE_KEY = await loadPublishableKey();
-
-    const container = document.getElementById('root');
-    // Remove any prerendered markup (it has no Emotion CSS) so React renders the styled version.
-    container.innerHTML = '';
-
-    ReactDOM.createRoot(container).render(
-        <ClerkProvider publishableKey={PUBLISHABLE_KEY}>
-            <CacheProvider value={cacheRtl}>
-                <ThemeProvider theme={theme}>
-                    <CssBaseline />
-                    <BrowserRouter>
-                        <div dir="rtl">
-                            <ErrorBoundary>
-                                <RevealOnMount>
-                                    <App />
-                                </RevealOnMount>
-                            </ErrorBoundary>
-                        </div>
-                    </BrowserRouter>
-                </ThemeProvider>
-            </CacheProvider>
-        </ClerkProvider>
+function StartupError() {
+    return (
+        <div style={{
+            minHeight: '100vh',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontFamily: 'Arial, sans-serif',
+            textAlign: 'center',
+            padding: 24,
+            direction: 'rtl'
+        }}>
+            <h2>حدث خطأ أثناء تشغيل الموقع</h2>
+            <p>تعذر تحميل إعدادات الموقع.</p>
+            <button
+                onClick={() => window.location.reload()}
+                style={{
+                    padding: '12px 24px',
+                    background: '#0865a8',
+                    color: '#fff',
+                    border: 0,
+                    borderRadius: 6,
+                    cursor: 'pointer'
+                }}
+            >
+                إعادة المحاولة
+            </button>
+        </div>
     );
 }
 
-start().catch((err) => {
-    console.error(err);
-    // Prerendered markup stays visible if the config can't be loaded
-    document.documentElement.classList.remove('js-loading');
-});
+async function start() {
+    const container = document.getElementById('root');
+
+    if (!container) {
+        revealApp();
+        return;
+    }
+
+    const root = ReactDOM.createRoot(container);
+
+    try {
+        const publishableKey = await loadPublishableKey();
+
+        root.render(
+            <ClerkProvider publishableKey={publishableKey}>
+                <CacheProvider value={cacheRtl}>
+                    <ThemeProvider theme={theme}>
+                        <CssBaseline />
+                        <BrowserRouter>
+                            <div dir="rtl">
+                                <ErrorBoundary>
+                                    <App />
+                                </ErrorBoundary>
+                            </div>
+                        </BrowserRouter>
+                    </ThemeProvider>
+                </CacheProvider>
+            </ClerkProvider>
+        );
+
+        requestAnimationFrame(() => {
+            requestAnimationFrame(revealApp);
+        });
+
+    } catch (error) {
+        console.error('Application startup failed:', error);
+        root.render(<StartupError />);
+        revealApp();
+    }
+}
+
+start();

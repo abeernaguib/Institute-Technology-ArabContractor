@@ -26,8 +26,8 @@ function App() {
                 document.documentElement.classList.remove('js-loading')
             );
 
-        // wait for the fonts, but never longer than 1.5s
         const fontsReady = document.fonts?.ready ?? Promise.resolve();
+
         Promise.race([
             fontsReady,
             new Promise((resolve) => setTimeout(resolve, 1500)),

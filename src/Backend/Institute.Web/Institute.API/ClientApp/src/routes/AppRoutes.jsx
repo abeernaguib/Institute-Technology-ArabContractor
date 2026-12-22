@@ -45,6 +45,12 @@ const CheckoutPage = lazy(() => import('../pages/CheckoutPage'));
 const PaymentResultPage = lazy(() => import('../pages/Paymentresultpage.jsx'));
 const Mycourses = lazy(() => import('../pages/Mycourses'));
 
+// Fawry returns to /payment-return. If PaymentReturnPage.jsx does not exist,
+// the existing result page is used, so the build does not break.
+const returnPages = import.meta.glob('../pages/PaymentReturnPage.jsx');
+const loadReturnPage = returnPages['../pages/PaymentReturnPage.jsx'];
+const PaymentReturnPage = loadReturnPage ? lazy(loadReturnPage) : PaymentResultPage;
+
 // ─── Admin Pages ─────────────────────────────────────────────────────────────
 const AdminDashboard = lazy(() => import('../pages/admin/Admin'));
 const Mohadren = lazy(() => import('../pages/admin/mohadren'));
@@ -76,7 +82,7 @@ const AppRoutes = () => {
                 <Routes>
 
                     {/* Public */}
-                    <Route index element={<Home />} />
+                    <Route path="/" element={<Home />} />
                     <Route path="/overview" element={<Overview />} />
                     <Route path="/mission" element={<Vision_goals />} />
                     <Route path="/organizational-structure" element={<OrganizationalStructure />} /> {/* NEW */}
@@ -115,6 +121,7 @@ const AppRoutes = () => {
                     <Route path="/cart" element={<ShoppingCartPage />} />
                     <Route path="/checkout" element={<CheckoutPage />} />
                     <Route path="/payment/result" element={<PaymentResultPage />} />
+                    <Route path="/payment-return" element={<PaymentReturnPage />} />
                     <Route path="/my-courses" element={<Mycourses />} />
 
                     {/* Admin */}
