@@ -148,7 +148,7 @@ namespace Institute.Application.Services
 
             // ← فلتر المرتجعات من النهارده بس
             var totalRefunds = allRefunds
-                .Where(r => (r.Status == "Approved" || r.Status == "Sent")
+                .Where(r => (r.Status == "Approved" || r.Status == "Sending" || r.Status == "Sent")
                          && r.RequestedAt.Date >= today)
                 .Sum(r => r.Amount);
 

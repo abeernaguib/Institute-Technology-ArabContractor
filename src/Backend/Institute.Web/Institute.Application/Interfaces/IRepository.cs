@@ -1,6 +1,7 @@
 ﻿using Institute.Domain.Entities;
 using Institute.Domain.specifications;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.EntityFrameworkCore.Storage;
 using System;
 using System.Collections.Generic;
@@ -35,6 +36,10 @@ namespace Institute.Application.Interfaces
         Task<int> CountWithSpecAsync(Ispecification<T> spec);
         // ── Transaction support (W1 / W5 fix) ───────────────────────
         Task<IDbContextTransaction> BeginTransactionAsync();
+
+        /// <summary>Single conditional UPDATE in the database; returns the affected rows.</summary>
+        Task<int> UpdateWhereAsync(Expression<Func<T, bool>> predicate,
+            Expression<Func<SetPropertyCalls<T>, SetPropertyCalls<T>>> setters);
 
     }
 }

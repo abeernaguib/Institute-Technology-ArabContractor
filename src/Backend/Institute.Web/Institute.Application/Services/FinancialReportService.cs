@@ -53,7 +53,7 @@ namespace Institute.Application.Services
 
             // ── 2) Refunds ────────────────────────────────────────────────
             var refundSpec = new BaseSpecification<RefundRequest>(
-                r => r.Status == "Sent" || r.Status == "Approved");
+                r => r.Status == "Sent" || r.Status == "Sending" || r.Status == "Approved");
             var allRefunds = await _refundRepo.GetAllWithSpecAsync(refundSpec);
 
             var sentInRange = allRefunds

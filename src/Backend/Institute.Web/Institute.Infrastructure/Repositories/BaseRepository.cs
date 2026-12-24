@@ -2,6 +2,7 @@
 using Institute.Domain.Entities;
 using Institute.Domain.specifications;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.EntityFrameworkCore.Storage;
 using System;
 using System.Collections.Generic;
@@ -52,6 +53,10 @@ namespace Institute.Infrastructure.Repositories
         // ── W1 / W5 fix: expose DB transaction ──────────────────────
         public Task<IDbContextTransaction> BeginTransactionAsync()
             => _context.Database.BeginTransactionAsync();
+
+        public Task<int> UpdateWhereAsync(Expression<Func<T, bool>> predicate,
+            Expression<Func<SetPropertyCalls<T>, SetPropertyCalls<T>>> setters)
+            => _dbSet.Where(predicate).ExecuteUpdateAsync(setters);
 
         // ── Specification pattern ────────────────────────────────────
         public async Task<IReadOnlyList<T>> GetAllWithSpecAsync(Ispecification<T> spec)

@@ -163,7 +163,7 @@ function TermsModal({ onClose, onAccept }) {
                         {/* Case 1 */}
                         <div style={{ background: '#fff', borderRadius: 10, padding: '12px 16px', marginBottom: 10, borderRight: '4px solid #16a34a' }}>
                             <p style={{ margin: '0 0 6px', fontWeight: 700, color: '#14532d', fontSize: '0.88rem' }}>
-                                ١. الاسترجاع قبل بدء البرنامج بـ 7 أيام عمل أو أكثر
+                                ١. الاسترجاع قبل بدء البرنامج بـ 7 أيام أو أكثر
                             </p>
                             <ul style={{ margin: 0, paddingRight: 20, color: '#166534', fontSize: '0.82rem', lineHeight: 1.8 }}>
                                 <li>يحق للمتقدم استرداد <strong>كامل الرسوم المدفوعة</strong>.</li>
@@ -174,7 +174,7 @@ function TermsModal({ onClose, onAccept }) {
                         {/* Case 2 */}
                         <div style={{ background: '#fff', borderRadius: 10, padding: '12px 16px', marginBottom: 10, borderRight: '4px solid #f59e0b' }}>
                             <p style={{ margin: '0 0 6px', fontWeight: 700, color: '#78350f', fontSize: '0.88rem' }}>
-                                ٢. الاسترجاع قبل بدء البرنامج بيومي عمل
+                                ٢. الاسترجاع قبل بدء البرنامج بيومين إلى أقل من 7 أيام
                             </p>
                             <ul style={{ margin: 0, paddingRight: 20, color: '#92400e', fontSize: '0.82rem', lineHeight: 1.8 }}>
                                 <li>يحق للمتقدم طلب استرجاع المبلغ، لكن يتم <strong>خصم نسبة 25% من إجمالي قيمة الرسوم</strong>.</li>
@@ -509,10 +509,10 @@ export default function CheckoutPage() {
                                     </div>
                                     <ul style={{ margin: 0, paddingRight: 20, color: '#78350f', fontSize: '0.78rem', lineHeight: 1.9, display: 'flex', flexDirection: 'column', gap: 4 }}>
                                         <li>
-                                            <strong>قبل 7 أيام عمل أو أكثر من بدء البرنامج:</strong> استرداد كامل الرسوم.
+                                            <strong>قبل بدء البرنامج بـ 7 أيام أو أكثر:</strong> استرداد كامل الرسوم.
                                         </li>
                                         <li>
-                                            <strong>قبل يومي عمل من بدء البرنامج:</strong> خصم 25% من إجمالي الرسوم.
+                                            <strong>قبل بدء البرنامج بيومين إلى أقل من 7 أيام:</strong> خصم 25% من إجمالي الرسوم.
                                         </li>
                                         <li>
                                             <strong>بعد بدء البرنامج:</strong> لا يحق استرجاع أي مبالغ.

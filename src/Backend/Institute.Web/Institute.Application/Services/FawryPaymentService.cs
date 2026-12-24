@@ -146,6 +146,7 @@ namespace Institute.Application.Services
                 ChargeItems = lines,
                 ReturnUrl = _settings.ReturnUrl,
                 OrderWebHookUrl = string.IsNullOrWhiteSpace(_settings.WebhookUrl) ? null : _settings.WebhookUrl,
+                PaymentExpiry = DateTimeOffset.UtcNow.AddHours(24).ToUnixTimeMilliseconds(),
                 Signature = signature,
                 AuthCaptureModePayment = false
                 // PaymentMethod is intentionally NOT sent: the customer picks any method enabled on our Fawry account.
@@ -441,6 +442,7 @@ namespace Institute.Application.Services
             public string? OrderWebHookUrl { get; set; }
             public string Signature { get; set; } = "";
             public bool AuthCaptureModePayment { get; set; }
+            public long PaymentExpiry { get; set; }
         }
 
         private sealed class ChargeItem

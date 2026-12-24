@@ -19,6 +19,8 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System;
 using System.Linq;
+using System.Security.Claims;
+using System.Threading.RateLimiting;
 using System.Text;
 using System.Text.Json;
 
@@ -39,13 +41,12 @@ builder.Services.AddControllers(options =>
     });
 builder.Services.AddRateLimiter(options =>
 {
-    options.AddFixedWindowLimiter("CheckoutLimit", opt =>
-    {
-        opt.PermitLimit = 3;
-        opt.Window = TimeSpan.FromMinutes(1);
-        opt.QueueLimit = 0;
-        opt.QueueProcessingOrder = System.Threading.RateLimiting.QueueProcessingOrder.OldestFirst;
-    });
+    // Per user (not one shared window for the whole site)
+    options.AddPolicy("CheckoutLimit", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            ?? ctx.User.FindFirst("sub")?.Value
+            ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 3, Window = TimeSpan.FromMinutes(1) }));
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 });
 
@@ -140,6 +141,7 @@ builder.Services.Configure<FawrySettings>(builder.Configuration.GetSection("Fawr
 builder.Services.AddHttpClient();
 builder.Services.AddScoped<FawryPaymentService>();
 builder.Services.AddScoped<FawryPaymentProcessor>();
+builder.Services.AddHostedService<FawryReconciliationService>();
 
 builder.Services.AddScoped<IRefundService, RefundService>();
 builder.Services.AddScoped<IProtocolService, ProtocolService>();
