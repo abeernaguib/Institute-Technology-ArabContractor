@@ -1,4 +1,5 @@
-﻿using Institute.Application.Configurations;
+﻿using Azure;
+using Institute.Application.Configurations;
 using Institute.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -161,11 +162,16 @@ namespace Institute.Application.Services
                 using var response = await client.PostAsync(_settings.InitUrl, content);
                 var body = (await response.Content.ReadAsStringAsync()).Trim();
 
+                // Staging only: show Fawry's real answer on screen to find the problem.
+                string Explain(string normal) => _settings.IsProduction
+                    ? normal
+                    : $"رد فوري (HTTP {(int)response.StatusCode}): {Truncate(body)}";
+
                 if (!response.IsSuccessStatusCode)
                 {
                     _logger.LogError("Fawry init failed. HTTP {Status}. OrderId={OrderId}. Body={Body}",
                         (int)response.StatusCode, order.Id, Truncate(body));
-                    return Fail("فشل الاتصال ببوابة الدفع. يرجى المحاولة مرة أخرى.");
+                    return Fail(Explain("فشل الاتصال ببوابة الدفع. يرجى المحاولة مرة أخرى."));
                 }
 
                 string? redirectUrl;
@@ -182,7 +188,7 @@ namespace Institute.Application.Services
                     {
                         _logger.LogError("Fawry init rejected. OrderId={OrderId}. Code={Code}. Description={Description}",
                             order.Id, statusCode, Str(root, "statusDescription"));
-                        return Fail("رفضت بوابة الدفع الطلب. يرجى المحاولة مرة أخرى أو التواصل مع الدعم.");
+                        return Fail(Explain("رفضت بوابة الدفع الطلب. يرجى المحاولة مرة أخرى أو التواصل مع الدعم."));
                     }
                 }
                 else
@@ -194,7 +200,7 @@ namespace Institute.Application.Services
                 {
                     _logger.LogError("Fawry init returned an unexpected response. OrderId={OrderId}. Body={Body}",
                         order.Id, Truncate(body));
-                    return Fail("استجابة غير متوقعة من بوابة الدفع. يرجى المحاولة لاحقاً.");
+                    return Fail(Explain("استجابة غير متوقعة من بوابة الدفع. يرجى المحاولة لاحقاً."));
                 }
 
                 return new FawryCheckoutResult { Success = true, RedirectUrl = redirectUrl };
@@ -207,7 +213,6 @@ namespace Institute.Application.Services
 
             static FawryCheckoutResult Fail(string message) => new() { Success = false, Message = message };
         }
-
         // ══════════════════════════════════════════════════════════════
         //  2) Webhook
         // ══════════════════════════════════════════════════════════════
