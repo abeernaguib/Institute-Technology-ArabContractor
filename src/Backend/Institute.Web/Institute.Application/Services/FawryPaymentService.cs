@@ -105,7 +105,10 @@ namespace Institute.Application.Services
                 .Select(i => new ChargeItem
                 {
                     ItemId = i.PlanworkId.ToString(Inv),
-                    Description = Trunc(i.Planwork?.ServiceTitle, 200) ?? $"Course {i.PlanworkId}",
+                    // Firewall test: plain text outside Production
+                    Description = _settings.IsProduction
+                        ? Trunc(i.Planwork?.ServiceTitle, 200) ?? $"Course {i.PlanworkId}"
+                        : $"Course {i.PlanworkId}",
                     Price = i.Price,
                     Quantity = 1
                 })
@@ -140,7 +143,9 @@ namespace Institute.Application.Services
                 MerchantCode = _settings.MerchantCode,
                 MerchantRefNum = order.OrderNumber,
                 CustomerProfileId = customerProfileId,
-                CustomerName = string.IsNullOrWhiteSpace(fullName) ? user.Username : fullName,
+                CustomerName = !_settings.IsProduction
+                    ? "Test User"
+                    : string.IsNullOrWhiteSpace(fullName) ? user.Username : fullName,
                 CustomerEmail = string.IsNullOrWhiteSpace(user.Email) ? null : user.Email,
                 CustomerMobile = NormalizeEgyptMobile(user.Phone),
                 Language = string.IsNullOrWhiteSpace(_settings.Language) ? "ar-eg" : _settings.Language,
