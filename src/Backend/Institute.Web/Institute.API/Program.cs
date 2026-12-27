@@ -138,7 +138,12 @@ builder.Services.AddScoped<BankPaymentService>();
 
 // Fawry
 builder.Services.Configure<FawrySettings>(builder.Configuration.GetSection("Fawry"));
-builder.Services.AddHttpClient();
+builder.Services.AddHttpClient(FawryPaymentService.HttpClientName, client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(30);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("ICEMT-Website/1.0");
+    client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+});
 builder.Services.AddScoped<FawryPaymentService>();
 builder.Services.AddScoped<FawryPaymentProcessor>();
 builder.Services.AddHostedService<FawryReconciliationService>();
